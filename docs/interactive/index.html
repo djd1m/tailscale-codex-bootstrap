@@ -1,0 +1,278 @@
+<!doctype html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="description" content="Интерактивная архитектура tailscale-codex-bootstrap: выбор IPv4-маршрута, отдельный Docker App Connector и границы приёмки.">
+  <title>Два пути, один нативный Codex — архитектура bootstrap</title>
+  <style>
+    :root { color-scheme: dark; --paper:#0b1116; --panel:#111a21; --ink:#f4f1e8; --muted:#b0bec6; --line:#425661; --lime:#c7ff4a; --cyan:#54d8ff; --coral:#ff947d; }
+    * { box-sizing:border-box; }
+    [hidden] { display:none !important; }
+    body { margin:0; background:var(--paper); color:var(--ink); font:17px/1.6 ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; }
+    a { color:var(--cyan); text-underline-offset:.2em; }
+    a:hover { color:var(--lime); }
+    :focus-visible { outline:3px solid var(--lime); outline-offset:5px; }
+    .skip { position:absolute; left:16px; top:-100px; z-index:20; padding:12px; background:var(--panel); }
+    .skip:focus { top:12px; }
+    header, main, footer { width:min(1280px,100% - 48px); margin:auto; }
+    .topline { display:flex; flex-wrap:wrap; align-items:center; justify-content:space-between; gap:12px; padding:24px 0; border-bottom:1px solid var(--line); font-size:14px; }
+    .brand { display:flex; gap:12px; align-items:center; font-weight:750; }
+    .mark { padding:3px 9px; color:var(--paper); background:var(--lime); border-radius:4px; font-family:ui-monospace,monospace; }
+    .eyebrow { color:var(--lime); font-size:13px; font-weight:750; letter-spacing:.14em; text-transform:uppercase; }
+    .hero { padding:48px 0 28px; max-width:1000px; }
+    h1 { margin:10px 0 20px; font-size:clamp(36px,6vw,72px); letter-spacing:-.055em; line-height:1.04; }
+    h2 { font-size:clamp(23px,3vw,30px); letter-spacing:-.025em; line-height:1.25; }
+    h3 { margin:0 0 14px; font-size:24px; line-height:1.3; }
+    h4 { margin:16px 0 8px; font-size:18px; color:var(--lime); }
+    p { margin:0 0 16px; }
+    .lead { font-size:clamp(19px,2.4vw,25px); max-width:900px; color:#dce4e8; }
+    .muted, .hint { color:var(--muted); }
+    code { font-family:ui-monospace,SFMono-Regular,Consolas,monospace; font-size:.92em; overflow-wrap:anywhere; }
+    .notice { border-left:3px solid var(--coral); background:#231c1b; padding:16px 20px; margin-bottom:32px; }
+    .notice p { margin:0; }
+    .explorer { border:1px solid var(--line); border-radius:16px; overflow:hidden; background:var(--panel); }
+    .explorer-head { padding:24px 28px 8px; }
+    .explorer-head h2 { margin:0 0 14px; }
+    .mode-controls { display:flex; flex-wrap:wrap; gap:8px; margin:18px 0; }
+    button { font:inherit; color:inherit; cursor:pointer; }
+    .mode-controls button { border:1px solid var(--line); border-radius:8px; background:var(--paper); padding:10px 18px; min-height:48px; }
+    .mode-controls button[aria-pressed="true"] { color:var(--paper); border-color:var(--lime); background:var(--lime); font-weight:750; }
+    .mode-controls button:hover { border-color:var(--lime); }
+    .hint { font-size:14px; }
+    .map { position:relative; aspect-ratio:1200/640; background-color:var(--paper); background-image:linear-gradient(#1a28314d 1px,transparent 1px),linear-gradient(90deg,#1a28314d 1px,transparent 1px); background-size:32px 32px; }
+    .wires { position:absolute; inset:0; width:100%; height:100%; pointer-events:none; }
+    .wire { fill:none; stroke:var(--cyan); stroke-width:3; }
+    .wire.direct-wire { stroke:var(--lime); stroke-dasharray:9 7; }
+    .wire.setup-wire { stroke-dasharray:4 5; }
+    .zone { position:absolute; pointer-events:none; border:1px dashed #53626b; border-radius:12px; }
+    .client-zone { left:1.66%; top:7.8%; width:23.34%; height:59.4%; }
+    .hub-zone { left:34.16%; top:7.8%; width:40.42%; height:79%; border-color:#6b6d48; }
+    .zone span { display:block; margin:10px 14px; color:var(--muted); font-size:clamp(12px,1.4vw,16px); }
+    .node { position:absolute; display:flex; flex-direction:column; justify-content:center; text-align:left; gap:6px; border:1px solid #536c7a; border-radius:10px; padding:12px 16px; background:#14212a; transition:border-color .15s,background-color .15s; }
+    .node strong { font-size:clamp(15px,1.65vw,21px); letter-spacing:-.025em; line-height:1.2; }
+    .node small { font-size:clamp(12px,1.15vw,15px); line-height:1.4; color:#c0cbd1; }
+    .node .number { color:var(--cyan); font:600 12px/1 ui-monospace,monospace; }
+    .node:disabled { opacity:1; cursor:default; }
+    .node:enabled:hover { border-color:var(--cyan); background:#1b303b; }
+    .node[aria-pressed="true"] { border:2px solid var(--lime); background:#1d3024; box-shadow:0 0 0 3px #c7ff4a16; }
+    .node[aria-pressed="true"] .number::after { content:" / ВЫБРАНО"; color:var(--lime); }
+    [data-node="client"] { left:3.33%; top:16.9%; width:20%; height:16.9%; }
+    [data-node="route"] { left:3.33%; top:41.25%; width:20%; height:19.4%; }
+    [data-node="connector"] { left:36.67%; top:18.75%; width:20%; height:20.3%; border-color:var(--cyan); }
+    [data-node="nat"] { left:36.67%; top:49.7%; width:24%; height:16.6%; }
+    [data-node="endpoint"] { left:80%; top:27.2%; width:18%; height:24%; }
+    [data-node="direct"] { left:80%; top:71.25%; width:18%; height:23%; border-style:dashed; border-color:var(--lime); }
+    [data-node="host"] { left:36.67%; top:68.75%; width:35%; height:17.2%; background:#1c2028; border-color:#8d94a4; }
+    .wire-label { position:absolute; color:var(--cyan); font-size:clamp(12px,1.25vw,16px); }
+    .overlay-label { left:26%; top:11%; }
+    .direct-label { left:26%; top:91.5%; color:var(--lime); }
+    .tls-label { left:62%; top:8%; width:34%; text-align:right; color:var(--muted); }
+    .map[data-view="setup"] .setup-wire { stroke:var(--lime); stroke-width:4; }
+    .map[data-view="acceptance"] .wire { stroke-width:4; }
+    .legend { display:flex; flex-wrap:wrap; gap:10px 24px; padding:18px 28px; border-top:1px solid var(--line); font-size:14px; color:var(--muted); }
+    .legend b { color:var(--cyan); }
+    .legend .green { color:var(--lime); }
+    .details { padding:28px; border-top:1px solid var(--line); background:#111c23; }
+    .details h2 { margin:0 0 20px; font-size:17px; color:var(--muted); font-weight:500; }
+    .details article { max-width:950px; }
+    .details article + article { border-top:1px solid var(--line); padding-top:24px; margin-top:24px; }
+    .enhanced .details article { margin:0; padding:0; border:0; }
+    .detail-source { margin-bottom:0; font-size:15px; }
+    .bounds { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:16px; margin:32px 0; }
+    .card { padding:22px; background:var(--panel); border:1px solid var(--line); border-top:3px solid var(--coral); border-radius:10px; }
+    .card h3 { font-size:20px; }
+    .card p { font-size:16px; color:#dce4e8; margin:0; }
+    .reading { padding:12px 0 28px; }
+    .reading ul { display:flex; flex-wrap:wrap; gap:12px 28px; padding-left:20px; }
+    footer { border-top:1px solid var(--line); padding:24px 0 36px; font-size:14px; color:var(--muted); }
+    .enhanced .fallback { display:none; }
+    @media (max-width:1100px) {
+      header,main,footer { width:calc(100% - 28px); }
+      .hero { padding-top:32px; }
+      .explorer-head,.details { padding:20px; }
+      .map { aspect-ratio:auto; padding:20px; display:grid; grid-template-columns:1fr 1fr; gap:16px; }
+      .wires,.wire-label,.zone { display:none; }
+      .node { position:static; width:auto; height:auto; min-height:120px; padding:16px; }
+      .node strong { font-size:20px; }
+      .node small { font-size:15px; }
+      [data-node="client"],[data-node="route"],[data-node="host"] { grid-column:1 / -1; }
+      .bounds { grid-template-columns:1fr; }
+      .legend { padding:18px 20px; }
+    }
+    @media (max-width:480px) {
+      .map { grid-template-columns:1fr; }
+      .node { min-height:112px; }
+      .mode-controls button { flex:1 1 auto; padding:10px 12px; }
+      .topline { font-size:12px; }
+    }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+    @media print { .mode-controls { display:none; } .details article[hidden],.details [data-copy][hidden] { display:block !important; } .bounds { grid-template-columns:1fr; } }
+  </style>
+</head>
+<body>
+  <a class="skip" href="#explorer">К интерактивной схеме</a>
+  <header>
+    <div class="topline"><div class="brand"><span class="mark" aria-hidden="true">ts →</span> tailscale-codex-bootstrap</div><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/HLD.md">Архитектура в репозитории ↗</a></div>
+    <div class="hero"><p class="eyebrow">Архитектура IPv4-пилота / 01</p><h1>Два пути.<br>Один нативный Codex.</h1><p class="lead">Выбранные IP — через отдельный Docker App Connector на хабе. Остальные IP без connector route — через обычный выход VM. Сам Codex не становится прокси-клиентом.</p></div>
+  </header>
+  <main>
+    <aside class="notice" aria-label="Статус объяснения"><p><strong>Это модель, не мониторинг.</strong> Страница объясняет проектируемый путь из HLD/LLD и не подтверждает развёртывание, реальный egress или работающий Codex. Она ничего не устанавливает и не проверяет в вашей сети.</p></aside>
+    <section class="explorer" id="explorer" aria-labelledby="explorer-title">
+      <div class="explorer-head">
+        <p class="eyebrow">Исследуйте путь пакета</p><h2 id="explorer-title">Один узел — три точки зрения</h2>
+        <div class="mode-controls" id="mode-controls" role="group" aria-label="Режим объяснения" hidden>
+          <button type="button" data-mode="traffic" aria-pressed="true" aria-controls="explorer-details">01 · Трафик</button>
+          <button type="button" data-mode="setup" aria-pressed="false" aria-controls="explorer-details">02 · Настройка</button>
+          <button type="button" data-mode="acceptance" aria-pressed="false" aria-controls="explorer-details">03 · Приёмка</button>
+        </div>
+        <p data-overview="traffic"><strong>Трафик:</strong> сокет → выбор IP-маршрута → WireGuard до connector → два слоя NAT → HTTPS endpoint. TLS остаётся между приложением и endpoint.</p>
+        <p data-overview="setup"><strong>Настройка:</strong> администратор отдельно готовит connector, DNS, policy и approvals. Клиентский bootstrap не развёртывает хаб и не меняет центральную policy.</p>
+        <p data-overview="acceptance"><strong>Приёмка:</strong> сетевой снимок, реальный запрос Codex и поведение при отказах — разные доказательства. Ни одно не заменяет остальные.</p>
+        <p id="keyboard-hint" class="hint">С JavaScript: выберите узел кликом, Tab + Enter или Space. Стрелки и Home/End перемещают выбор внутри схемы или режимов. Подробности — под схемой.</p>
+        <noscript><p class="notice">JavaScript отключён: схема остаётся читаемой, а ниже доступны все пояснения по трафику, настройке и приёмке.</p></noscript>
+      </div>
+      <div class="map" id="architecture-map" data-view="traffic" role="group" aria-label="Узлы архитектуры" aria-describedby="keyboard-hint">
+        <svg class="wires" viewBox="0 0 1200 640" aria-hidden="true" focusable="false">
+          <defs>
+            <marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#54d8ff"/></marker>
+            <marker id="direct-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#c7ff4a"/></marker>
+          </defs>
+          <path class="wire" d="M160 216V264" marker-end="url(#map-arrow)"/>
+          <path class="wire setup-wire" d="M280 326H350V185H440" marker-end="url(#map-arrow)"/>
+          <path class="wire" d="M560 250V318" marker-end="url(#map-arrow)"/>
+          <path class="wire" d="M728 371H840V234H960" marker-end="url(#map-arrow)"/>
+          <path class="wire direct-wire" d="M160 388V585H930V509H960" marker-end="url(#direct-arrow)"/>
+        </svg>
+        <div class="zone client-zone" aria-hidden="true"><span>КЛИЕНТСКАЯ LINUX VM</span></div>
+        <div class="zone hub-zone" aria-hidden="true"><span>ХАБ · ОБЩИЙ KERNEL, РАЗНЫЕ IDENTITY</span></div>
+        <span class="wire-label overlay-label" aria-hidden="true">WireGuard<br>direct / relay</span>
+        <span class="wire-label tls-label" aria-hidden="true">Сквозной TLS: Codex ↔ endpoint</span>
+        <span class="wire-label direct-label" aria-hidden="true">Другие IP → обычный uplink VM → напрямую</span>
+        <button class="node" type="button" data-node="client" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">01 / ПРИЛОЖЕНИЕ</span><strong>Нативный Codex</strong><small>Свой аккаунт · системный DNS · TLS</small></button>
+        <button class="node" type="button" data-node="route" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">02 / КЛИЕНТ</span><strong>IP → tailscale0</strong><small>IPv4 /32 → connector.<br>Другие IP → напрямую.</small></button>
+        <button class="node" type="button" data-node="connector" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">03 / DOCKER НА ХАБЕ</span><strong>App Connector</strong><small>Свои namespace, state/socket и tagged identity</small></button>
+        <button class="node" type="button" data-node="nat" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">04 / ВЫХОД ХАБА</span><strong>SNAT → Docker NAT</strong><small>Bridge → host uplink → endpoint</small></button>
+        <button class="node" type="button" data-node="endpoint" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">05 / ИНТЕРНЕТ</span><strong>HTTPS endpoint</strong><small>Завершает TLS.<br>Ожидаемый выход — IP хаба.</small></button>
+        <button class="node" type="button" data-node="direct" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">06 / ДРУГОЙ ПУТЬ</span><strong>Другие IP напрямую</strong><small>Без connector route.<br>Обычный выход VM.</small></button>
+        <button class="node" type="button" data-node="host" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">07 / ОТДЕЛЬНАЯ IDENTITY ХАБА</span><strong>Host tailscaled ≠ транзитный peer</strong><small>Прежний доступ к хабу и его сервисам</small></button>
+      </div>
+      <div class="legend"><span><b>→</b> Выбранный IPv4: клиент → connector → хаб → endpoint</span><span><b class="green">⇢</b> Другие IP: обычный путь VM</span><span>Host tailscaled — вне цепочки peers; host kernel и Docker участвуют в egress.</span></div>
+      <section class="details" id="explorer-details" aria-labelledby="details-title">
+        <h2 id="details-title">Детали узла · режим объяснения не меняет сеть</h2>
+        <p class="fallback">Без интерактивного режима ниже показаны все узлы и все три точки зрения.</p>
+        <div id="live-details" aria-live="polite" aria-atomic="true" aria-relevant="additions text">
+          <article data-detail="client">
+            <h3>01 · Нативный Codex на VM</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>Codex открывает обычный сокет к IP HTTPS endpoint, используя системный resolver и собственный TLS. Назначение пакета — IP сервиса, не IP connector. Отдельной API-прослойки или TLS MITM здесь нет.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>Владелец выполняет собственный вход в Tailscale и отдельный вход в Codex. Авторизация не копируется с хаба. Клиентский профиль задаёт точные FQDN и IP connector; это не автоматическое изменение policy.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>После свежего сетевого verify нужны собственный device auth, реальный запрос и завершённый streaming. Браузер на другом устройстве идёт по собственной сети, не автоматически через VM.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/PACKET-FLOW.md">запрос, device auth и streaming</a>.</p>
+          </article>
+          <article data-detail="route">
+            <h3>02 · Выбор маршрута на клиенте</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>После discovery, approval и принятия маршрута ядро выбирает <code>tailscale0</code> для выбранного IPv4. WireGuard соединяет клиентский tailscaled с daemon контейнера: direct или через relay. Остальные IP без такого маршрута используют обычный egress VM.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>App DNS → изученный IPv4 /32 → admin approval → распространение route → клиентский <code>accept-routes</code>. Grant разрешает поток, но не создаёт маршрут. Приём маршрутов глобален: перед apply проверяют все предлагаемые subnet/app routes и сохраняют baseline.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>Для каждого текущего A нужны публичный IPv4, точный /32 в PrimaryRoutes ожидаемого connector и kernel route через <code>tailscale0</code>. Проверяют также весь offered scope и отсутствие пригодного либо неизвестного публичного IPv6-пути.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/LLD.md">DNS, маршруты и apply/rollback</a>.</p>
+          </article>
+          <article data-detail="connector">
+            <h3>03 · Отдельный Docker App Connector</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>Второй tailscaled получает WireGuard и снимает внешнее шифрование в собственном network namespace. Внутренний пакет идёт через его <code>tailscale0</code> и forwarding к <code>eth0</code>. TLS Codex остаётся зашифрованным до HTTPS endpoint.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>Администратор вручную готовит bridge, TUN, отдельные state/socket, новую tagged identity и два независимых IPv4 DNS upstream. <code>--accept-dns=false</code> сам по себе не исправляет Docker upstream, возвращающий DNS в тот же connector. <code>hub_ip</code> клиента — IP контейнерной ноды, не host daemon.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>Проверяют уникальные IP/tag/identity, Online, роль, approvals и эффективные grants. Отдельно проверяют DNS из namespace и отсутствие рекурсии. Обычный hub-check обращается к host daemon, не к Docker Connector; контейнер проверяют через его собственный socket. Ни локальная роль, ни Online не доказывают центральную policy и сквозной путь с клиентской VM.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/ISOLATED-CONNECTOR.md">ручное развёртывание connector</a>.</p>
+          </article>
+          <article data-detail="nat">
+            <h3>04 · Два слоя NAT, не TLS proxy</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>В bridge-варианте со штатным SNAT ожидаются две замены source: IP клиента → bridge IPv4 контейнера → host egress. Обратные преобразования выполняет conntrack в двух namespace. Облачный NAT может добавить ещё один слой; публичный адрес измеряют отдельно.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>Forwarding контейнера, Tailscale subnet SNAT, Docker bridge и host masquerade должны быть согласованы. Контейнер не получает host Tailscale socket/state. Отдельный namespace не означает отдельное ядро или независимый host firewall.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>Реальные правила и обе трансляции требуют обследования namespace и host netfilter/conntrack либо минимального capture. Успешный HTTPS echo показывает внешний source только своего соединения, но не доказывает промежуточные tuple.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/LLD.md">namespace, NAT и границы наблюдения</a>.</p>
+          </article>
+          <article data-detail="endpoint">
+            <h3>05 · HTTPS endpoint и границы доказательства</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>Endpoint завершает прикладной TLS. При готовом пути ожидается публичный egress хаба; DERP не становится TLS endpoint приложения и не задаёт этот egress. Логи сервиса и отдельный IP-echo — разные источники наблюдений.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>Домены авторизации, inference и streaming согласуют в профиле и policy. Список зависит от реального клиента и режима. Контрольный echo включают в app domains отдельно; путь URL не является отдельным IP-маршрутом.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p><code>NETWORK_VERIFIED</code> — свежий сетевой снимок с проверкой DNS/routes и pinned HTTPS echo на первом проверенном A. Это не <code>CODEX_VERIFIED</code>: verify оставляет <code>codex_acceptance: NOT_TESTED</code>. Реальный Codex принимают вручную, включая покрытие endpoint-ов.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/ACCEPTANCE.md">матрица сетевой и ручной приёмки</a>.</p>
+          </article>
+          <article data-detail="direct">
+            <h3>06 · Обычный выход VM</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>Если для IP нет connector route и выбран обычный default, пакет не проходит через хаб. Но другое имя на общем CDN IP использует тот же /32: маршрутизация действует для всех процессов VM, а не только для Codex или выбранного hostname.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>Пилот не выбирает exit node и не устанавливает firewall kill switch. Независимый non-AI echo задают отдельно вне app domains и проверяют его IP-маршрут. Контейнерный IPv6 off не закрывает публичный IPv6 клиентской VM.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>Не-AI контроль должен идти не через <code>tailscale0</code> и видеть выход VM, отличный от хаба. Без него внешняя проверка обычного egress отсутствует. При исчезновении route возможен direct; при сохранённом, но недоступном route возможен timeout. Строгого fail-closed нет.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/PACKET-FLOW.md">прямой путь, общий IP и отказы</a>.</p>
+          </article>
+          <article data-detail="host">
+            <h3>07 · Host tailscaled — другая идентичность</h3>
+            <div data-copy="traffic"><h4>Трафик</h4><p>Основной host daemon обслуживает прежний доступ к хабу и его приложениям. Он НЕ транзитный overlay-peer между VM и connector. При этом общий host kernel, veth/bridge и Docker NAT участвуют в выходе контейнера наружу.</p></div>
+            <div data-copy="setup"><h4>Настройка</h4><p>Не заменяют прежние identity, state, socket и теги host daemon. До ручного развёртывания снимают baseline, сохраняют SSH и независимый recovery. Docker меняет host networking: изоляция namespace не отменяет общую зону отказа.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>Сравнивают host routes/firewall с baseline и повторяют проверки прежних SSH и сервисов. Клиентский rollback возвращает только собственное изменение RouteAll при выполнении проверок; это не удаление connector, tailnet-доступа или аккаунта Codex.</p></div>
+            <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/ISOLATED-CONNECTOR.md">границы изоляции и откат</a> · <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/SECURITY.md">модель доверия</a>.</p>
+          </article>
+        </div>
+      </section>
+    </section>
+    <section aria-labelledby="limits-title"><h2 id="limits-title">Три ограничения, которые нельзя спрятать в схеме</h2><div class="bounds">
+      <article class="card"><h3>Не fail-closed</h3><p>При исчезновении маршрута или новом неодобренном IP возможен обычный выход VM. Проверка перед запуском — не постоянный контроль пакетов.</p></article>
+      <article class="card"><h3>IP, не имя процесса</h3><p>Один /32 действует для всех процессов. Общий CDN IP может отправить через connector другой hostname вне списка доменов.</p></article>
+      <article class="card"><h3>Сеть ≠ Codex</h3><p><code>NETWORK_VERIFIED</code> не подтверждает реальный запрос, streaming или IP в логах провайдера. <code>CODEX_VERIFIED</code> — отдельная ручная приёмка.</p></article>
+    </div></section>
+    <nav class="reading" aria-labelledby="reading-title"><h2 id="reading-title">Проверяемое основание</h2><ul>
+      <li><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/HLD.md">HLD · компоненты и границы</a></li>
+      <li><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/LLD.md">LLD · реализация и проверки</a></li>
+      <li><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/ACCEPTANCE.md">Матрица приёмки</a></li>
+      <li><a href="architecture.svg">Статичная SVG-схема</a></li>
+    </ul></nav>
+  </main>
+  <footer>Локальный HTML работает без сервера и зависимостей. Ссылки на документацию ведут в GitHub; сама схема не делает сетевых запросов и не содержит параметров живой инфраструктуры.</footer>
+  <script>
+    'use strict';
+    (() => {
+      const modes = Array.from(document.querySelectorAll('button[data-mode]'));
+      const nodes = Array.from(document.querySelectorAll('button[data-node]'));
+      const articles = Array.from(document.querySelectorAll('[data-detail]'));
+      const overviews = Array.from(document.querySelectorAll('[data-overview]'));
+      const map = document.getElementById('architecture-map');
+      let mode = 'traffic';
+      let selected = 'route';
+
+      function render() {
+        modes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.mode === mode)));
+        nodes.forEach(button => button.setAttribute('aria-pressed', String(button.dataset.node === selected)));
+        overviews.forEach(item => { item.hidden = item.dataset.overview !== mode; });
+        articles.forEach(article => {
+          article.hidden = article.dataset.detail !== selected;
+          article.querySelectorAll('[data-copy]').forEach(copy => { copy.hidden = copy.dataset.copy !== mode; });
+        });
+        map.dataset.view = mode;
+      }
+
+      function wireGroup(buttons, select) {
+        buttons.forEach((button, index) => {
+          button.addEventListener('click', () => { select(button); render(); });
+          button.addEventListener('keydown', event => {
+            let next;
+            if (event.key === 'ArrowRight' || event.key === 'ArrowDown') next = (index + 1) % buttons.length;
+            else if (event.key === 'ArrowLeft' || event.key === 'ArrowUp') next = (index - 1 + buttons.length) % buttons.length;
+            else if (event.key === 'Home') next = 0;
+            else if (event.key === 'End') next = buttons.length - 1;
+            else return;
+            event.preventDefault();
+            buttons[next].focus();
+            buttons[next].click();
+          });
+        });
+      }
+
+      wireGroup(modes, button => { mode = button.dataset.mode; });
+      wireGroup(nodes, button => { selected = button.dataset.node; });
+      render();
+      nodes.forEach(button => { button.disabled = false; });
+      document.getElementById('mode-controls').hidden = false;
+      document.documentElement.classList.add('enhanced');
+    })();
+  </script>
+</body>
+</html>
