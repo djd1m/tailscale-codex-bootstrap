@@ -114,6 +114,15 @@ class InteractiveDocsTests(unittest.TestCase):
         self.assertIn(".packet { display:none; }", style)
         self.assertFalse(root.findall(".//s:script", ns))
 
+    def test_motion_is_visible_along_the_whole_flow_not_only_tiny_dots(self):
+        svg = (DOCS / "architecture.svg").read_text(encoding="utf-8")
+        html = (DOCS / "index.html").read_text(encoding="utf-8")
+        for source in (svg, html):
+            self.assertIn("@keyframes flow-stream", source, "long flow lines must visibly move")
+            self.assertIn("stroke-dashoffset", source)
+        self.assertIn('data-motion="paused"] .wire', html, "pause must stop the flow lines too")
+        self.assertIn("architecture.svg?flow=3", (ROOT / "README.md").read_text(encoding="utf-8"))
+
     def test_static_preview_is_accessible_svg_with_local_interactive_link(self):
         self.assertTrue((DOCS / "architecture.svg").is_file(), "static preview is missing")
         root = ET.parse(DOCS / "architecture.svg").getroot()

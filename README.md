@@ -4,7 +4,7 @@
 
 Это **пилот**, а не готовый VPN «одной кнопкой»: сначала администратор готовит хаб, затем оператор запускает мастер на клиентской VM. Установка программ, работа сети и работа Codex — три разные проверки.
 
-[![Два пути трафика: выбранные IPv4 через Tailscale и отдельный App Connector на хабе, остальные IP напрямую с VM. Открыть интерактивную схему.](docs/interactive/architecture.svg)](https://djd1m.github.io/tailscale-codex-bootstrap/interactive/)
+[![Два пути трафика: выбранные IPv4 через Tailscale и отдельный App Connector на хабе, остальные IP напрямую с VM. Открыть интерактивную схему.](docs/interactive/architecture.svg?flow=3)](https://djd1m.github.io/tailscale-codex-bootstrap/interactive/)
 
 **[Открыть интерактивную схему →](https://djd1m.github.io/tailscale-codex-bootstrap/interactive/)** · [HTML для локального просмотра](docs/interactive/index.html) · [Подробная архитектура](docs/HLD-LLD.md)
 
