@@ -20,6 +20,10 @@
     .boundary { fill:#111a21; stroke:#53626b; stroke-width:1.5; stroke-dasharray:7 6; }
     .wire { fill:none; stroke:#54d8ff; stroke-width:3; marker-end:url(#preview-arrow); }
     .direct { fill:none; stroke:#c7ff4a; stroke-width:3; stroke-dasharray:9 7; marker-end:url(#preview-direct); }
+    .packet { fill:#54d8ff; stroke:#0b1116; stroke-width:2; offset-distance:0%; animation:packet-travel var(--duration,3s) linear infinite; }
+    .direct-packet { fill:#c7ff4a; }
+    @keyframes packet-travel { from { offset-distance:0%; } to { offset-distance:100%; } }
+    @media (prefers-reduced-motion:reduce) { .packet { display:none; } }
     a:focus-visible { outline:3px solid #c7ff4a; outline-offset:3px; }
   </style>
   <rect width="1040" height="920" rx="18" fill="#0b1116"/>
@@ -39,6 +43,11 @@
   <path class="wire" d="M528 350V390"/>
   <path class="wire" d="M678 445H764V310H790"/>
   <path class="direct" d="M158 500V680H900V640"/>
+  <circle class="packet" r="6" style="offset-path:path('M158 320V370');--duration:1.6s"/>
+  <circle class="packet" r="6" style="offset-path:path('M268 435H318V285H378');--duration:3.2s"/>
+  <circle class="packet" r="6" style="offset-path:path('M528 350V390');--duration:1.8s"/>
+  <circle class="packet" r="6" style="offset-path:path('M678 445H764V310H790');--duration:3.8s"/>
+  <circle class="packet direct-packet" r="6" style="offset-path:path('M158 500V680H900V640');--duration:6s"/>
 
   <rect class="node" x="48" y="210" width="220" height="110" rx="10"/>
   <text class="title" x="158" y="251">Нативный Codex</text>

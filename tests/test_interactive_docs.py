@@ -86,6 +86,34 @@ class InteractiveDocsTests(unittest.TestCase):
         else:
             self.skipTest("Node.js unavailable: JS syntax check not run")
 
+    def test_packet_flow_has_pause_control_and_reduced_motion_fallback(self):
+        source = (DOCS / "index.html").read_text(encoding="utf-8")
+        page = PageParser(source)
+        controls = [a for tag, a in page.elements if tag == "button" and a.get("id") == "motion-toggle"]
+        self.assertEqual(len(controls), 1, "packet motion needs an accessible pause control")
+        self.assertEqual(controls[0].get("aria-controls"), "architecture-map")
+        packets = [a for _, a in page.elements if "packet" in a.get("class", "").split()]
+        self.assertEqual(len(packets), 5, "animate each of the five existing path segments")
+        self.assertIn("@keyframes packet-travel", source)
+        self.assertIn("animation-play-state:paused", source)
+        self.assertIn("matchMedia('(prefers-reduced-motion: reduce)')", source)
+        self.assertIn("data-motion", source)
+
+    def test_readme_svg_animates_existing_paths_without_javascript(self):
+        root = ET.parse(DOCS / "architecture.svg").getroot()
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        packets = [e for e in root.findall(".//s:circle", ns) if "packet" in e.get("class", "").split()]
+        self.assertEqual(len(packets), 5, "README preview should show both packet paths")
+        self.assertTrue(all("offset-path:path(" in e.get("style", "") for e in packets))
+        style_element = root.find("s:style", ns)
+        self.assertIsNotNone(style_element)
+        assert style_element is not None
+        style = " ".join(style_element.itertext())
+        self.assertIn("@keyframes packet-travel", style)
+        self.assertIn("prefers-reduced-motion", style)
+        self.assertIn(".packet { display:none; }", style)
+        self.assertFalse(root.findall(".//s:script", ns))
+
     def test_static_preview_is_accessible_svg_with_local_interactive_link(self):
         self.assertTrue((DOCS / "architecture.svg").is_file(), "static preview is missing")
         root = ET.parse(DOCS / "architecture.svg").getroot()
