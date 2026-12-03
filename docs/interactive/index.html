@@ -45,6 +45,20 @@
     .wire { fill:none; stroke:var(--cyan); stroke-width:3; }
     .wire.direct-wire { stroke:var(--lime); stroke-dasharray:9 7; }
     .wire.setup-wire { stroke-dasharray:4 5; }
+    .packet { fill:var(--cyan); stroke:var(--paper); stroke-width:2; visibility:hidden; offset-distance:0%; animation:packet-travel var(--duration,3s) linear infinite; }
+    .packet.direct-packet { fill:var(--lime); }
+    .enhanced .packet { visibility:visible; }
+    @keyframes packet-travel { from { offset-distance:0%; } to { offset-distance:100%; } }
+    [data-motion="paused"] .packet, [data-motion="paused"] .mobile-dot { animation-play-state:paused; }
+    .motion-control { margin-bottom:12px; padding:8px 14px; background:var(--paper); border:1px solid var(--line); border-radius:8px; min-height:44px; }
+    .motion-control:disabled { cursor:default; color:var(--muted); }
+    .mobile-paths { display:none; }
+    .mobile-path { position:relative; padding:8px 0 14px; color:var(--cyan); font-size:14px; border-bottom:2px solid currentColor; margin:0 10px 12px 0; }
+    .mobile-path.direct-path { color:var(--lime); }
+    .mobile-dot { position:absolute; bottom:-5px; width:8px; height:8px; border-radius:50%; background:currentColor; animation:mobile-travel 4s linear infinite; visibility:hidden; }
+    .direct-path .mobile-dot { animation-duration:6s; }
+    .enhanced .mobile-dot { visibility:visible; }
+    @keyframes mobile-travel { from { left:0%; } to { left:100%; } }
     .zone { position:absolute; pointer-events:none; border:1px dashed #53626b; border-radius:12px; }
     .client-zone { left:1.66%; top:7.8%; width:23.34%; height:59.4%; }
     .hub-zone { left:34.16%; top:7.8%; width:40.42%; height:79%; border-color:#6b6d48; }
@@ -96,6 +110,7 @@
       .node { position:static; width:auto; height:auto; min-height:120px; padding:16px; }
       .node strong { font-size:20px; }
       .node small { font-size:15px; }
+      .mobile-paths { display:block; grid-column:1 / -1; }
       [data-node="client"],[data-node="route"],[data-node="host"] { grid-column:1 / -1; }
       .bounds { grid-template-columns:1fr; }
       .legend { padding:18px 20px; }
@@ -106,7 +121,7 @@
       .mode-controls button { flex:1 1 auto; padding:10px 12px; }
       .topline { font-size:12px; }
     }
-    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } }
+    @media (prefers-reduced-motion:reduce) { *,*::before,*::after { animation:none !important; transition:none !important; scroll-behavior:auto !important; } .packet,.mobile-dot { display:none; } }
     @media print { .mode-controls { display:none; } .details article[hidden],.details [data-copy][hidden] { display:block !important; } .bounds { grid-template-columns:1fr; } }
   </style>
 </head>
@@ -126,13 +141,15 @@
           <button type="button" data-mode="setup" aria-pressed="false" aria-controls="explorer-details">02 · Настройка</button>
           <button type="button" data-mode="acceptance" aria-pressed="false" aria-controls="explorer-details">03 · Приёмка</button>
         </div>
+        <button type="button" class="motion-control" id="motion-toggle" aria-pressed="true" aria-controls="architecture-map" hidden>Анимация: включена</button>
+        <p class="hint">Движущиеся точки показывают направление пакетов, не реальную скорость и не состояние вашей сети.</p>
         <p data-overview="traffic"><strong>Трафик:</strong> сокет → выбор IP-маршрута → WireGuard до connector → два слоя NAT → HTTPS endpoint. TLS остаётся между приложением и endpoint.</p>
         <p data-overview="setup"><strong>Настройка:</strong> администратор отдельно готовит connector, DNS, policy и approvals. Клиентский bootstrap не развёртывает хаб и не меняет центральную policy.</p>
         <p data-overview="acceptance"><strong>Приёмка:</strong> сетевой снимок, реальный запрос Codex и поведение при отказах — разные доказательства. Ни одно не заменяет остальные.</p>
         <p id="keyboard-hint" class="hint">С JavaScript: выберите узел кликом, Tab + Enter или Space. Стрелки и Home/End перемещают выбор внутри схемы или режимов. Подробности — под схемой.</p>
         <noscript><p class="notice">JavaScript отключён: схема остаётся читаемой, а ниже доступны все пояснения по трафику, настройке и приёмке.</p></noscript>
       </div>
-      <div class="map" id="architecture-map" data-view="traffic" role="group" aria-label="Узлы архитектуры" aria-describedby="keyboard-hint">
+      <div class="map" id="architecture-map" data-view="traffic" data-motion="running" role="group" aria-label="Узлы архитектуры" aria-describedby="keyboard-hint">
         <svg class="wires" viewBox="0 0 1200 640" aria-hidden="true" focusable="false">
           <defs>
             <marker id="map-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#54d8ff"/></marker>
@@ -143,7 +160,13 @@
           <path class="wire" d="M560 250V318" marker-end="url(#map-arrow)"/>
           <path class="wire" d="M728 371H840V234H960" marker-end="url(#map-arrow)"/>
           <path class="wire direct-wire" d="M160 388V585H930V509H960" marker-end="url(#direct-arrow)"/>
+          <circle class="packet" r="6" style="offset-path:path('M160 216V264');--duration:1.6s"/>
+          <circle class="packet" r="6" style="offset-path:path('M280 326H350V185H440');--duration:3.2s"/>
+          <circle class="packet" r="6" style="offset-path:path('M560 250V318');--duration:1.8s"/>
+          <circle class="packet" r="6" style="offset-path:path('M728 371H840V234H960');--duration:3.8s"/>
+          <circle class="packet direct-packet" r="6" style="offset-path:path('M160 388V585H930V509H960');--duration:6s"/>
         </svg>
+        <div class="mobile-paths" aria-hidden="true"><p class="mobile-path">Выбранные IP: VM → Connector → HTTPS<span class="mobile-dot"></span></p><p class="mobile-path direct-path">Другие IP: VM → интернет напрямую<span class="mobile-dot"></span></p></div>
         <div class="zone client-zone" aria-hidden="true"><span>КЛИЕНТСКАЯ LINUX VM</span></div>
         <div class="zone hub-zone" aria-hidden="true"><span>ХАБ · ОБЩИЙ KERNEL, РАЗНЫЕ IDENTITY</span></div>
         <span class="wire-label overlay-label" aria-hidden="true">WireGuard<br>direct / relay</span>
@@ -223,7 +246,7 @@
       <li><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/HLD.md">HLD · компоненты и границы</a></li>
       <li><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/LLD.md">LLD · реализация и проверки</a></li>
       <li><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/ACCEPTANCE.md">Матрица приёмки</a></li>
-      <li><a href="architecture.svg">Статичная SVG-схема</a></li>
+      <li><a href="architecture.svg">SVG-превью с анимацией</a></li>
     </ul></nav>
   </main>
   <footer>Локальный HTML работает без сервера и зависимостей. Ссылки на документацию ведут в GitHub; сама схема не делает сетевых запросов и не содержит параметров живой инфраструктуры.</footer>
@@ -235,6 +258,9 @@
       const articles = Array.from(document.querySelectorAll('[data-detail]'));
       const overviews = Array.from(document.querySelectorAll('[data-overview]'));
       const map = document.getElementById('architecture-map');
+      const motionToggle = document.getElementById('motion-toggle');
+      const reducedMotion = window.matchMedia('(prefers-reduced-motion: reduce)');
+      let motionEnabled = true;
       let mode = 'traffic';
       let selected = 'route';
 
@@ -268,6 +294,17 @@
 
       wireGroup(modes, button => { mode = button.dataset.mode; });
       wireGroup(nodes, button => { selected = button.dataset.node; });
+      function renderMotion() {
+        const running = motionEnabled && !reducedMotion.matches;
+        map.dataset.motion = running ? 'running' : 'paused';
+        motionToggle.disabled = reducedMotion.matches;
+        motionToggle.setAttribute('aria-pressed', String(running));
+        motionToggle.textContent = reducedMotion.matches ? 'Анимация: отключена системой' : running ? 'Анимация: включена' : 'Анимация: пауза';
+      }
+      motionToggle.addEventListener('click', () => { motionEnabled = !motionEnabled; renderMotion(); });
+      reducedMotion.addEventListener('change', renderMotion);
+      renderMotion();
+      motionToggle.hidden = false;
       render();
       nodes.forEach(button => { button.disabled = false; });
       document.getElementById('mode-controls').hidden = false;
