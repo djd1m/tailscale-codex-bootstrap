@@ -1,0 +1,88 @@
+<svg xmlns="http://www.w3.org/2000/svg" width="1040" height="920" viewBox="0 0 1040 920" role="img" aria-labelledby="architecture-title architecture-desc">
+  <title id="architecture-title">Два пути: выбранные IPv4 через отдельный Docker App Connector</title>
+  <desc id="architecture-desc">Клиентская VM: нативный Codex использует системный DNS и TLS. Выбранный IPv4 /32 идёт через клиентский tailscale0, WireGuard до отдельного tailscaled в Docker на хабе, затем subnet SNAT, Docker NAT и HTTPS endpoint. Другие IP без connector route идут напрямую через обычный выход VM. Основной host tailscaled имеет отдельную identity и не является транзитным overlay-peer; host kernel и Docker участвуют в egress. Маршруты действуют для всех процессов и общих CDN IP. Постоянного fail-closed нет. NETWORK_VERIFIED не означает приёмку Codex. Это модель, не отчёт о работающей инфраструктуре. Интерактивная HTML-версия доступна по ссылке внизу.</desc>
+  <defs>
+    <pattern id="preview-grid" width="32" height="32" patternUnits="userSpaceOnUse"><path d="M32 0H0V32" fill="none" stroke="#1c2a32" stroke-width=".7"/></pattern>
+    <marker id="preview-arrow" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#54d8ff"/></marker>
+    <marker id="preview-direct" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto"><path d="M0 0 10 5 0 10Z" fill="#c7ff4a"/></marker>
+  </defs>
+  <style>
+    svg { color-scheme:dark; font-family:ui-sans-serif,system-ui,-apple-system,BlinkMacSystemFont,"Segoe UI",sans-serif; background:#0b1116; }
+    text { fill:#f4f1e8; text-anchor:middle; font-size:24px; }
+    .heading { font-size:32px; font-weight:750; letter-spacing:-.6px; }
+    .title { font-size:26px; font-weight:650; }
+    .small { font-size:20px; fill:#bac7ce; }
+    .caption { font-size:22px; fill:#bac7ce; }
+    .cyan { fill:#54d8ff; }
+    .lime { fill:#c7ff4a; }
+    .coral { fill:#ff947d; }
+    .node { fill:#14212a; stroke:#536c7a; stroke-width:2; }
+    .boundary { fill:#111a21; stroke:#53626b; stroke-width:1.5; stroke-dasharray:7 6; }
+    .wire { fill:none; stroke:#54d8ff; stroke-width:3; marker-end:url(#preview-arrow); }
+    .direct { fill:none; stroke:#c7ff4a; stroke-width:3; stroke-dasharray:9 7; marker-end:url(#preview-direct); }
+    a:focus-visible { outline:3px solid #c7ff4a; outline-offset:3px; }
+  </style>
+  <rect width="1040" height="920" rx="18" fill="#0b1116"/>
+  <rect width="1040" height="920" rx="18" fill="url(#preview-grid)"/>
+  <text class="heading" x="520" y="51">Два пути: выбранные IPv4 через хаб</text>
+  <text class="caption" x="520" y="88">Нативный Codex · отдельный App Connector · без TLS proxy</text>
+  <text class="small cyan" x="520" y="124">WireGuard: клиент ↔ connector, direct или relay · TLS: Codex ↔ endpoint</text>
+
+  <rect class="boundary" x="28" y="150" width="260" height="400" rx="14"/>
+  <rect class="boundary" x="350" y="150" width="390" height="490" rx="14" stroke="#6b6d48"/>
+  <text class="small" x="158" y="184">КЛИЕНТСКАЯ LINUX VM</text>
+  <text class="small" x="545" y="184">ХАБ · ОБЩИЙ HOST KERNEL</text>
+
+  <!-- Connections precede opaque nodes. Host tailscaled has no transit edge. -->
+  <path class="wire" d="M158 320V370"/>
+  <path class="wire" d="M268 435H318V285H378"/>
+  <path class="wire" d="M528 350V390"/>
+  <path class="wire" d="M678 445H764V310H790"/>
+  <path class="direct" d="M158 500V680H900V640"/>
+
+  <rect class="node" x="48" y="210" width="220" height="110" rx="10"/>
+  <text class="title" x="158" y="251">Нативный Codex</text>
+  <text class="small" x="158" y="282">Свой аккаунт · TLS</text>
+  <text class="small" x="158" y="307">Системный DNS</text>
+
+  <rect class="node" x="48" y="370" width="220" height="130" rx="10"/>
+  <text class="title" x="158" y="411">IP → tailscale0</text>
+  <text class="caption cyan" x="158" y="446">Выбранный /32</text>
+  <text class="small" x="158" y="479">Другие IP — вниз ↓</text>
+
+  <rect class="node" x="378" y="220" width="300" height="130" rx="10" stroke="#54d8ff"/>
+  <text class="title" x="528" y="260">App Connector</text>
+  <text x="528" y="291">tailscaled в Docker</text>
+  <text class="small" x="528" y="322">Свои identity, state, socket</text>
+  <text class="small" x="528" y="376">Свой namespace · forwarding</text>
+
+  <rect class="node" x="378" y="390" width="300" height="110" rx="10"/>
+  <text class="title" x="528" y="432">SNAT → Docker NAT</text>
+  <text class="small" x="528" y="465">Bridge → host uplink</text>
+  <text class="small" x="528" y="489">Ожидаемый выход — IP хаба</text>
+
+  <rect class="node" x="790" y="240" width="220" height="140" rx="10"/>
+  <text class="title" x="900" y="282">HTTPS</text>
+  <text class="title" x="900" y="315">endpoint</text>
+  <text class="small" x="900" y="350">Завершает TLS</text>
+
+  <rect class="node" x="378" y="530" width="334" height="90" rx="10" style="fill:#1c2028;stroke:#8d94a4"/>
+  <text class="title" x="545" y="565">Host tailscaled</text>
+  <text class="caption" x="545" y="598">Своя identity · НЕ транзит</text>
+
+  <rect class="node" x="790" y="520" width="220" height="120" rx="10" stroke="#c7ff4a" stroke-dasharray="7 5"/>
+  <text class="title lime" x="900" y="557">Другие IP</text>
+  <text x="900" y="591">Напрямую</text>
+  <text class="small" x="900" y="621">Обычный выход VM</text>
+
+  <!-- Legend outside both boundaries; all paths remain visible without JS. -->
+  <text class="caption lime" x="520" y="719">Другие IP без connector route → обычный uplink VM → напрямую</text>
+  <text class="small" x="520" y="754">Host daemon — вне цепочки peers. Host kernel и Docker участвуют в egress.</text>
+  <path d="M28 777H1012" stroke="#425661"/>
+  <text class="caption coral" x="520" y="811">Нет fail-closed · Маршруты для всех процессов · Общие CDN IP</text>
+  <text class="caption" x="520" y="846">NETWORK_VERIFIED ≠ приёмка Codex · Модель, не live-проверка</text>
+  <a href="index.html" aria-label="Открыть интерактивное объяснение: трафик, настройка и приёмка">
+    <rect x="208" y="866" width="624" height="40" rx="8" fill="#c7ff4a"/>
+    <text x="520" y="894" style="fill:#0b1116;font-size:23px;font-weight:700">Открыть интерактивную схему →</text>
+  </a>
+</svg>
