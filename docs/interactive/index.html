@@ -45,11 +45,13 @@
     .wire { fill:none; stroke:var(--cyan); stroke-width:3; }
     .wire.direct-wire { stroke:var(--lime); stroke-dasharray:9 7; }
     .wire.setup-wire { stroke-dasharray:4 5; }
+    .enhanced .wire { stroke-width:5; stroke-dasharray:14 10; animation:flow-stream 1.2s linear infinite; }
+    @keyframes flow-stream { from { stroke-dashoffset:0; } to { stroke-dashoffset:-48; } }
     .packet { fill:var(--cyan); stroke:var(--paper); stroke-width:2; visibility:hidden; offset-distance:0%; animation:packet-travel var(--duration,3s) linear infinite; }
     .packet.direct-packet { fill:var(--lime); }
     .enhanced .packet { visibility:visible; }
     @keyframes packet-travel { from { offset-distance:0%; } to { offset-distance:100%; } }
-    [data-motion="paused"] .packet, [data-motion="paused"] .mobile-dot { animation-play-state:paused; }
+    [data-motion="paused"] .wire, [data-motion="paused"] .packet, [data-motion="paused"] .mobile-dot { animation-play-state:paused; }
     .motion-control { margin-bottom:12px; padding:8px 14px; background:var(--paper); border:1px solid var(--line); border-radius:8px; min-height:44px; }
     .motion-control:disabled { cursor:default; color:var(--muted); }
     .mobile-paths { display:none; }
