@@ -16,6 +16,7 @@ import sys
 import tempfile
 
 from . import __version__
+from .fail_closed import run_guarded
 from .installers import InstallerError, detect_platform, ensure_codex, ensure_packages, ensure_tailscale
 from .network import NetworkError, ProfileError, apply_client, load_profile, rollback, validate_profile, verify
 from .runner import Runner, TRUSTED_PATH
@@ -188,8 +189,14 @@ def codex_action(action: str, profile: dict, store: StateStore, runner: Runner) 
     if not confirm("Выполнить вход своей учётной записью?" if action == "login" else "Запустить нативный Codex для ручной приёмки?"):
         return 2
     args = [binary, "login", "--device-auth"] if action == "login" else [binary]
-    code = subprocess.call(args)
+    # The prompt can stay open indefinitely. Never reuse the pre-prompt snapshot.
+    fresh = check_network(profile, store, runner)
+    if fresh["readiness"] != "NETWORK_VERIFIED" or fresh.get("blockers") != []:
+        return 2
+    print("Защищённый режим. Внешние соединения только через tailscale0 по TCP 443 к проверенным IPv4.")
+    code = run_guarded(args, profile, fresh, runner)
     store.update(lambda data: data.update({"last_codex_action": {"action": action, "exit_code": code,
+        "launch_mode": "private_netns_bound_relay",
         "acceptance": "MANUAL_VERIFICATION_REQUIRED"}}))
     return code
 

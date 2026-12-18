@@ -4,7 +4,7 @@ build-backend = "setuptools.build_meta"
 
 [project]
 name = "tailscale-codex-bootstrap"
-version = "0.1.0"
+version = "0.2.0rc1"
 description = "Resumable interactive Linux bootstrap for a Tailscale App Connector pilot"
 requires-python = ">=3.10"
 license = {text = "MIT"}

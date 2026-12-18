@@ -131,7 +131,7 @@
   <a class="skip" href="#explorer">К интерактивной схеме</a>
   <header>
     <div class="topline"><div class="brand"><span class="mark" aria-hidden="true">ts →</span> tailscale-codex-bootstrap</div><a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/HLD.md">Архитектура в репозитории ↗</a></div>
-    <div class="hero"><p class="eyebrow">Архитектура IPv4-пилота / 01</p><h1>Два пути.<br>Один нативный Codex.</h1><p class="lead">Выбранные IP — через отдельный Docker App Connector на хабе. Остальные IP без connector route — через обычный выход VM. Сам Codex не становится прокси-клиентом.</p></div>
+    <div class="hero"><p class="eyebrow">Архитектура IPv4-пилота / 01</p><h1>Codex и сеть<br>клиентской VM.</h1><p class="lead">У защищённого Codex есть один внешний путь — разрешённые IPv4 на TCP/443 через App Connector. Прямая ветвь на схеме относится к другим процессам и контрольным запросам хоста.</p></div>
   </header>
   <main>
     <aside class="notice" aria-label="Статус объяснения"><p><strong>Это модель, не мониторинг.</strong> Страница объясняет проектируемый путь из HLD/LLD и не подтверждает развёртывание, реальный egress или работающий Codex. Она ничего не устанавливает и не проверяет в вашей сети.</p></aside>
@@ -145,7 +145,7 @@
         </div>
         <button type="button" class="motion-control" id="motion-toggle" aria-pressed="true" aria-controls="architecture-map" hidden>Анимация: включена</button>
         <p class="hint">Движущиеся точки показывают направление пакетов, не реальную скорость и не состояние вашей сети.</p>
-        <p data-overview="traffic"><strong>Трафик:</strong> сокет → выбор IP-маршрута → WireGuard до connector → два слоя NAT → HTTPS endpoint. TLS остаётся между приложением и endpoint.</p>
+        <p data-overview="traffic"><strong>Трафик:</strong> локальный сокет → relay на хосте → проверка маршрута → WireGuard до connector → два слоя NAT → HTTPS endpoint. TLS остаётся между приложением и endpoint.</p>
         <p data-overview="setup"><strong>Настройка:</strong> администратор отдельно готовит connector, DNS, policy и approvals. Клиентский bootstrap не развёртывает хаб и не меняет центральную policy.</p>
         <p data-overview="acceptance"><strong>Приёмка:</strong> сетевой снимок, реальный запрос Codex и поведение при отказах — разные доказательства. Ни одно не заменяет остальные.</p>
         <p id="keyboard-hint" class="hint">С JavaScript: выберите узел кликом, Tab + Enter или Space. Стрелки и Home/End перемещают выбор внутри схемы или режимов. Подробности — под схемой.</p>
@@ -168,35 +168,35 @@
           <circle class="packet" r="6" style="offset-path:path('M728 371H840V234H960');--duration:3.8s"/>
           <circle class="packet direct-packet" r="6" style="offset-path:path('M160 388V585H930V509H960');--duration:6s"/>
         </svg>
-        <div class="mobile-paths" aria-hidden="true"><p class="mobile-path">Выбранные IP: VM → Connector → HTTPS<span class="mobile-dot"></span></p><p class="mobile-path direct-path">Другие IP: VM → интернет напрямую<span class="mobile-dot"></span></p></div>
+        <div class="mobile-paths" aria-hidden="true"><p class="mobile-path">Выбранные IP: VM → Connector → HTTPS<span class="mobile-dot"></span></p><p class="mobile-path direct-path">Процессы хоста → интернет напрямую<span class="mobile-dot"></span></p></div>
         <div class="zone client-zone" aria-hidden="true"><span>КЛИЕНТСКАЯ LINUX VM</span></div>
         <div class="zone hub-zone" aria-hidden="true"><span>ХАБ · ОБЩИЙ KERNEL, РАЗНЫЕ IDENTITY</span></div>
         <span class="wire-label overlay-label" aria-hidden="true">WireGuard<br>direct / relay</span>
         <span class="wire-label tls-label" aria-hidden="true">Сквозной TLS: Codex ↔ endpoint</span>
-        <span class="wire-label direct-label" aria-hidden="true">Другие IP → обычный uplink VM → напрямую</span>
-        <button class="node" type="button" data-node="client" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">01 / ПРИЛОЖЕНИЕ</span><strong>Нативный Codex</strong><small>Свой аккаунт · системный DNS · TLS</small></button>
-        <button class="node" type="button" data-node="route" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">02 / КЛИЕНТ</span><strong>IP → tailscale0</strong><small>IPv4 /32 → connector.<br>Другие IP → напрямую.</small></button>
+        <span class="wire-label direct-label" aria-hidden="true">Другие приложения → обычный uplink VM</span>
+        <button class="node" type="button" data-node="client" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">01 / ПРИЛОЖЕНИЕ</span><strong>Нативный Codex</strong><small>Namespace · таблица имён · TLS</small></button>
+        <button class="node" type="button" data-node="route" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">02 / КЛИЕНТ</span><strong>IP → tailscale0</strong><small>Relay TCP/443 → выбранный IPv4 /32.</small></button>
         <button class="node" type="button" data-node="connector" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">03 / DOCKER НА ХАБЕ</span><strong>App Connector</strong><small>Свои namespace, state/socket и tagged identity</small></button>
         <button class="node" type="button" data-node="nat" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">04 / ВЫХОД ХАБА</span><strong>SNAT → Docker NAT</strong><small>Bridge → host uplink → endpoint</small></button>
         <button class="node" type="button" data-node="endpoint" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">05 / ИНТЕРНЕТ</span><strong>HTTPS endpoint</strong><small>Завершает TLS.<br>Ожидаемый выход — IP хаба.</small></button>
-        <button class="node" type="button" data-node="direct" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">06 / ДРУГОЙ ПУТЬ</span><strong>Другие IP напрямую</strong><small>Без connector route.<br>Обычный выход VM.</small></button>
+        <button class="node" type="button" data-node="direct" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">06 / ДРУГОЙ ПУТЬ</span><strong>Другие процессы VM</strong><small>Без connector route.<br>Обычный выход VM.</small></button>
         <button class="node" type="button" data-node="host" aria-pressed="false" aria-controls="explorer-details" disabled><span class="number">07 / ОТДЕЛЬНАЯ IDENTITY ХАБА</span><strong>Host tailscaled ≠ транзитный peer</strong><small>Прежний доступ к хабу и его сервисам</small></button>
       </div>
-      <div class="legend"><span><b>→</b> Выбранный IPv4: клиент → connector → хаб → endpoint</span><span><b class="green">⇢</b> Другие IP: обычный путь VM</span><span>Host tailscaled — вне цепочки peers; host kernel и Docker участвуют в egress.</span></div>
+      <div class="legend"><span><b>→</b> Выбранный IPv4: клиент → connector → хаб → endpoint</span><span><b class="green">⇢</b> Другие процессы: обычный путь VM</span><span>Host tailscaled — вне цепочки peers; host kernel и Docker участвуют в egress.</span></div>
       <section class="details" id="explorer-details" aria-labelledby="details-title">
         <h2 id="details-title">Детали узла · режим объяснения не меняет сеть</h2>
         <p class="fallback">Без интерактивного режима ниже показаны все узлы и все три точки зрения.</p>
         <div id="live-details" aria-live="polite" aria-atomic="true" aria-relevant="additions text">
           <article data-detail="client">
             <h3>01 · Нативный Codex на VM</h3>
-            <div data-copy="traffic"><h4>Трафик</h4><p>Codex открывает обычный сокет к IP HTTPS endpoint, используя системный resolver и собственный TLS. Назначение пакета — IP сервиса, не IP connector. Отдельной API-прослойки или TLS MITM здесь нет.</p></div>
+            <div data-copy="traffic"><h4>Трафик</h4><p>Имена берутся из приватной таблицы хостов. Codex обращается к разрешённому IPv4 через lo. Relay проверяет маршрут и connector, привязывает исходящий TCP-сокет к исходному tailscale0 и передаёт зашифрованные байты.</p></div>
             <div data-copy="setup"><h4>Настройка</h4><p>Владелец выполняет собственный вход в Tailscale и отдельный вход в Codex. Авторизация не копируется с хаба. Клиентский профиль задаёт точные FQDN и IP connector; это не автоматическое изменение policy.</p></div>
             <div data-copy="acceptance"><h4>Приёмка</h4><p>После свежего сетевого verify нужны собственный device auth, реальный запрос и завершённый streaming. Браузер на другом устройстве идёт по собственной сети, не автоматически через VM.</p></div>
             <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/PACKET-FLOW.md">запрос, device auth и streaming</a>.</p>
           </article>
           <article data-detail="route">
             <h3>02 · Выбор маршрута на клиенте</h3>
-            <div data-copy="traffic"><h4>Трафик</h4><p>После discovery, approval и принятия маршрута ядро выбирает <code>tailscale0</code> для выбранного IPv4. WireGuard соединяет клиентский tailscaled с daemon контейнера: direct или через relay. Остальные IP без такого маршрута используют обычный egress VM.</p></div>
+            <div data-copy="traffic"><h4>Трафик</h4><p>После discovery, approval и принятия маршрута ядро выбирает <code>tailscale0</code> для выбранного IPv4. WireGuard соединяет клиентский tailscaled с daemon контейнера: direct или через relay. Процессы в пространстве хоста могут использовать обычный egress VM.</p></div>
             <div data-copy="setup"><h4>Настройка</h4><p>App DNS → изученный IPv4 /32 → admin approval → распространение route → клиентский <code>accept-routes</code>. Grant разрешает поток, но не создаёт маршрут. Приём маршрутов глобален: перед apply проверяют все предлагаемые subnet/app routes и сохраняют baseline.</p></div>
             <div data-copy="acceptance"><h4>Приёмка</h4><p>Для каждого текущего A нужны публичный IPv4, точный /32 в PrimaryRoutes ожидаемого connector и kernel route через <code>tailscale0</code>. Проверяют также весь offered scope и отсутствие пригодного либо неизвестного публичного IPv6-пути.</p></div>
             <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/LLD.md">DNS, маршруты и apply/rollback</a>.</p>
@@ -226,7 +226,7 @@
             <h3>06 · Обычный выход VM</h3>
             <div data-copy="traffic"><h4>Трафик</h4><p>Если для IP нет connector route и выбран обычный default, пакет не проходит через хаб. Но другое имя на общем CDN IP использует тот же /32: маршрутизация действует для всех процессов VM, а не только для Codex или выбранного hostname.</p></div>
             <div data-copy="setup"><h4>Настройка</h4><p>Пилот не выбирает exit node и не устанавливает firewall kill switch. Независимый non-AI echo задают отдельно вне app domains и проверяют его IP-маршрут. Контейнерный IPv6 off не закрывает публичный IPv6 клиентской VM.</p></div>
-            <div data-copy="acceptance"><h4>Приёмка</h4><p>Не-AI контроль должен идти не через <code>tailscale0</code> и видеть выход VM, отличный от хаба. Без него внешняя проверка обычного egress отсутствует. При исчезновении route возможен direct; при сохранённом, но недоступном route возможен timeout. Строгого fail-closed нет.</p></div>
+            <div data-copy="acceptance"><h4>Приёмка</h4><p>Не-AI контроль должен идти не через <code>tailscale0</code> и видеть выход VM, отличный от хаба. Без него внешняя проверка обычного egress отсутствует. У других приложений VM при исчезновении route возможен direct; при сохранённом, но недоступном route возможен timeout. Строгого fail-closed нет.</p></div>
             <p class="detail-source">Подробнее: <a href="https://github.com/djd1m/tailscale-codex-bootstrap/blob/main/docs/PACKET-FLOW.md">прямой путь, общий IP и отказы</a>.</p>
           </article>
           <article data-detail="host">
@@ -240,7 +240,7 @@
       </section>
     </section>
     <section aria-labelledby="limits-title"><h2 id="limits-title">Три ограничения, которые нельзя спрятать в схеме</h2><div class="bounds">
-      <article class="card"><h3>Не fail-closed</h3><p>При исчезновении маршрута или новом неодобренном IP возможен обычный выход VM. Проверка перед запуском — не постоянный контроль пакетов.</p></article>
+      <article class="card"><h3>Граница fail-closed</h3><p>В login/launch неизвестный IP или потеря нужного маршрута блокирует новое соединение. Системные проверки и другие процессы используют сеть хоста. <a href="../FAIL-CLOSED.md">Условия и ограничения</a>.</p></article>
       <article class="card"><h3>IP, не имя процесса</h3><p>Один /32 действует для всех процессов. Общий CDN IP может отправить через connector другой hostname вне списка доменов.</p></article>
       <article class="card"><h3>Сеть ≠ Codex</h3><p><code>NETWORK_VERIFIED</code> не подтверждает реальный запрос, streaming или IP в логах провайдера. <code>CODEX_VERIFIED</code> — отдельная ручная приёмка.</p></article>
     </div></section>

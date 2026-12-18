@@ -1,5 +1,7 @@
 # LLD: namespace, DNS, маршруты и состояние bootstrap
 
+Топология хоста и connector ниже начинается с пространства хоста. Внешний TCP-сокет штатного клиента открывает relay, который связывает это пространство с приватным network namespace приложения. [Системные требования и алгоритм login/launch](FAIL-CLOSED.md)
+
 ## Область и источники реализации
 
 Этот документ детализирует [HLD](HLD.md) на уровне интерфейсов, конфигурации и проверок. Он описывает текущие [network.py](../src/tailnet_bootstrap/network.py), [cli.py](../src/tailnet_bootstrap/cli.py), [runner.py](../src/tailnet_bootstrap/runner.py), [state.py](../src/tailnet_bootstrap/state.py) и [hub/compose.yaml](../hub/compose.yaml). Развёртывание connector выполняется вручную по [ISOLATED-CONNECTOR](ISOLATED-CONNECTOR.md); bootstrap клиентской VM его не создаёт.
@@ -93,7 +95,7 @@ Outer transport в схеме свёрнут в одно ребро: он так
 ```mermaid
 sequenceDiagram
     autonumber
-    participant PROC as Процесс на VM
+    participant PROC as Проверка DNS хоста
     participant RES as Системный resolver
     participant TDNS as Tailscale DNS на VM
     participant PEER as PeerAPI connector
@@ -295,12 +297,12 @@ Probe отключает curl config (`--disable`), proxy (`--noproxy '*'`), д�
 
 | Событие | Возможное поведение | Что фиксирует проект |
 |---|---|---|
-| DNS вернул новый IP | `/32` ещё не одобрен, приложение может использовать обычный route | Повторный audit/verify отклоняет неверный путь на новом снимке |
-| Route исчез | Kernel может использовать обычный internet egress | Постоянного kill switch нет |
+| DNS вернул новый IP | В текущей сессии остаются адреса из снимка | Согласовать изменения и повторить штатную команду |
+| Route исчез | Новое соединение из защищённого процесса завершается ошибкой | Relay проверяет маршрут и привязывает исходящий сокет к исходному tailscale0 |
 | Connector offline при сохранённом route | Пакеты могут теряться, пока route остаётся | Присутствие route не равно доступности forwarding |
 | Приложение применило свой DNS/DoH | Discovery и фактический inventory могут разойтись | Нужна отдельная приёмка реального клиента |
 | Общий IP с другим доменом | Другие процессы/hostnames используют тот же `/32` | Ограничение маршрутизации по IP |
-| Появился публичный IPv6 | Возможен отдельный прямой путь | IPv4-приёмка блокируется, контейнерный IPv6 off не защищает VM |
+| Появился публичный IPv6 хоста | Хостовая проверка IPv4-пилота блокируется | У защищённого Codex внешнего IPv6-пути нет |
 | Сменились policy, CLI, DNS или image | Прежний отчёт устарел | Снять новый снимок и повторить реальный сценарий |
 | SSH-disconnect | Bootstrap продолжает работу в отдельном tmux | Подключиться к той же сессии |
 | Reboot | tmux и процессы потеряны, JSON остаётся | Повторный запуск сверяет фактическое состояние |
