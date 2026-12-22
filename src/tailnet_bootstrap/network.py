@@ -26,7 +26,7 @@ PROFILE_KEYS = {"version", "name", "hub_ip", "expected_tailnet", "connector_tag"
 LIMITATIONS = [
     "This is an IPv4 network snapshot for the listed DNS answers, not continuous enforcement.",
     "The independent echo endpoint proves its own observed source IP; OpenAI/provider-observed IP was not measured.",
-    "App Connector route removal can restore direct routing; fail-closed behavior needs separate acceptance and enforcement.",
+    "Route removal can restore direct routing outside guarded login/launch. Verify alone never installs a guard.",
     "IPv6, UDP/443, client-specific DNS/DoH, OAuth, inference and streaming require separate client acceptance.",
     "Shared destination IPs affect all processes and can also route other hostnames through the hub.",
 ]
@@ -451,7 +451,7 @@ def _route(runner: Run, address: str, version: int = 4) -> tuple[list[dict[str, 
     return entries, True
 
 
-def _probe(profile_url: str, addresses: list[str], runner: Run) -> tuple[str | None, str | None]:
+def _probe(profile_url: str, addresses: list[str], runner: Run, *, via_tunnel: bool = False) -> tuple[str | None, str | None]:
     """Pin a previously audited public IPv4 answer to prevent DNS-rebinding/SSRF."""
     domain = urlsplit(profile_url).hostname
     if not addresses or any(not _public(ipaddress.IPv4Address(value)) for value in addresses):
@@ -460,6 +460,8 @@ def _probe(profile_url: str, addresses: list[str], runner: Run) -> tuple[str | N
                "--max-redirs", "0", "--connect-timeout", "5", "--max-time", "15",
                "--max-filesize", "65536", "--resolve", f"{domain}:443:{addresses[0]}",
                "--write-out", "\n%{http_code}", "--url", profile_url]
+    if via_tunnel:
+        command[2:2] = ["--interface", "if!tailscale0"]
     result = _invoke(runner, command, timeout=20)
     if result.returncode or len(result.stdout.encode("utf-8")) > 65542:
         return None, "HTTPS probe failed or exceeded the 64 KiB limit"
@@ -581,7 +583,7 @@ def verify(profile: dict[str, Any], runner: Run = run, *,
             blockers.append(_block("unexpected_routes", "Accepted route scope contains destinations outside the selected DNS snapshot", routes=unexpected + unexpected_offered))
         # Never send the echo when routing, identity or environment prerequisites fail.
         if not blockers:
-            observed, error = _probe(profile["probe_url"], dns[profile["probe_domain"]]["ipv4"], runner)
+            observed, error = _probe(profile["probe_url"], dns[profile["probe_domain"]]["ipv4"], runner, via_tunnel=True)
             evidence["control_endpoint_observed_ipv4"] = observed
             if error:
                 blockers.append(_block("probe_failed", error))

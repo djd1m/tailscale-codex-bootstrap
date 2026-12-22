@@ -38,7 +38,7 @@ SUPPORTED = {
 ARCHITECTURES = {"x86_64": "amd64", "amd64": "amd64",
                  "aarch64": "arm64", "arm64": "arm64"}
 PACKAGES = ("curl", "ca-certificates", "gnupg", "tmux", "iproute2",
-            "procps", "dnsutils", "git")
+            "procps", "dnsutils", "git", "util-linux", "mount")
 APT_SOURCE = Path("/etc/apt/sources.list.d/tailscale.list")
 TAILSCALE_KEY = Path("/usr/share/keyrings/tailscale-archive-keyring.gpg")
 APT_SOURCE_DIRECTORY = Path("/etc/apt/sources.list.d")
