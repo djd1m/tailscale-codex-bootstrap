@@ -4,9 +4,9 @@
 
 Используйте OpenAI только в поддерживаемом месте доступа. На неподдерживаемой площадке для проверки сети используйте собственный HTTPS-сервис. [Список стран и территорий OpenAI](https://help.openai.com/en/articles/7947663-chatgpt-and-openai-api-supported-countries-and-territories)
 
-Схема ниже показывает маршруты **хоста**. Прямая ветвь относится к обычным приложениям VM и контрольным запросам хоста.
+Схема разделяет **защищённые `login`/`launch`** и сеть **хоста**. Прямая ветвь относится к другим приложениям VM и контрольным запросам хоста, не к защищённому Codex.
 
-[![Два пути трафика: выбранные IPv4 через Tailscale и отдельный App Connector на хабе, остальные IP напрямую с VM. Открыть интерактивную схему.](docs/interactive/architecture.svg?flow=3)](https://djd1m.github.io/tailscale-codex-bootstrap/interactive/)
+[![Fail-closed для Codex login/launch: приватный namespace и relay TCP/443 через tailscale0 к App Connector. Прямая ветвь — только другие процессы и контрольные запросы хоста. Открыть интерактивную схему.](docs/interactive/architecture.svg?flow=4)](https://djd1m.github.io/tailscale-codex-bootstrap/interactive/)
 
 **[Открыть интерактивную схему →](https://djd1m.github.io/tailscale-codex-bootstrap/interactive/)** · [HTML для локального просмотра](docs/interactive/index.html) · [Подробная архитектура](docs/HLD-LLD.md)
 

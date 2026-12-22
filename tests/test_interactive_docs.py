@@ -114,6 +114,42 @@ class InteractiveDocsTests(unittest.TestCase):
         self.assertIn(".packet { display:none; }", style)
         self.assertFalse(root.findall(".//s:script", ns))
 
+    def test_diagrams_describe_guarded_launch_not_an_unprotected_codex(self):
+        svg = ET.parse(DOCS / "architecture.svg").getroot()
+        html = (DOCS / "index.html").read_text(encoding="utf-8")
+        for source in (" ".join(svg.itertext()), html):
+            with self.subTest(artifact="svg" if source != html else "html"):
+                self.assertIn("login/launch", source)
+                self.assertIn("SO_BINDTODEVICE", source)
+                self.assertNotIn("Нет fail-closed", source)
+                self.assertNotIn("Постоянного fail-closed нет", source)
+                self.assertNotIn("Строгого fail-closed нет", source)
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        labels = " ".join(e.text or "" for e in svg.findall(".//s:text", ns))
+        for label in ("Приватный netns", "TCP/443 relay", "Другие процессы", "Fail-closed: login/launch"):
+            self.assertIn(label, labels, "the visible README diagram must explain the guard")
+        self.assertIn("Глобального kill switch для VM нет", labels)
+        self.assertIn("Для остальных процессов VM fail-closed не установлен", html)
+
+    def test_direct_path_starts_at_host_processes_not_guarded_relay(self):
+        svg = ET.parse(DOCS / "architecture.svg").getroot()
+        ns = {"s": "http://www.w3.org/2000/svg"}
+        host = svg.find("s:rect[@id='host-processes']", ns)
+        self.assertIsNotNone(host, "host traffic needs a separate source node")
+        assert host is not None
+        direct = svg.find("s:path[@class='direct']", ns)
+        self.assertIsNotNone(direct)
+        assert direct is not None
+        self.assertEqual(direct.get("data-source"), "host-processes")
+        x = float(host.attrib["x"]) + float(host.attrib["width"]) / 2
+        y = float(host.attrib["y"]) + float(host.attrib["height"])
+        self.assertTrue(direct.get("d", "").startswith(f"M{x:g} {y:g}V"))
+        page = PageParser((DOCS / "index.html").read_text(encoding="utf-8"))
+        self.assertTrue(any(a.get("id") == "host-processes" for _, a in page.elements))
+        direct_paths = [a for tag, a in page.elements if tag == "path" and "direct-wire" in a.get("class", "").split()]
+        self.assertEqual(len(direct_paths), 1)
+        self.assertEqual(direct_paths[0].get("data-source"), "host-processes")
+
     def test_motion_is_visible_along_the_whole_flow_not_only_tiny_dots(self):
         svg = (DOCS / "architecture.svg").read_text(encoding="utf-8")
         html = (DOCS / "index.html").read_text(encoding="utf-8")
@@ -121,7 +157,7 @@ class InteractiveDocsTests(unittest.TestCase):
             self.assertIn("@keyframes flow-stream", source, "long flow lines must visibly move")
             self.assertIn("stroke-dashoffset", source)
         self.assertIn('data-motion="paused"] .wire', html, "pause must stop the flow lines too")
-        self.assertIn("architecture.svg?flow=3", (ROOT / "README.md").read_text(encoding="utf-8"))
+        self.assertIn("architecture.svg?flow=4", (ROOT / "README.md").read_text(encoding="utf-8"))
 
     def test_static_preview_is_accessible_svg_with_local_interactive_link(self):
         self.assertTrue((DOCS / "architecture.svg").is_file(), "static preview is missing")
