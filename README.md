@@ -21,6 +21,7 @@
 | **Настроить центральную часть Tailscale** | [Проверить теги, App Connector, policy и route approvals](docs/HUB-SETUP.md) |
 | **Понять путь пакета и границы доверия** | [HLD / LLD](docs/HLD-LLD.md), [сценарии пакетов](docs/PACKET-FLOW.md), [безопасность](docs/SECURITY.md) |
 | **Дать VM доступ только на время настройки** | [Временный доступ и очистка](docs/TEMPORARY-ACCESS.md) |
+| **Установка остановилась на защитной проверке** | [Получить код блокера без изменения сети](troubleshooting/installation-blockers.md) |
 
 > **Не запускайте клиентский bootstrap на хабе.** Он не создаёт App Connector на удалённом сервере, не назначает ему тег и не меняет policy tailnet. Хаб не становится шлюзом от одного `git clone`.
 
